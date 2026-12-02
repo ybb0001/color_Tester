@@ -16,6 +16,8 @@
 #include <cmath>
 #include <algorithm> 
 #include <SFRProcess.h>
+#include <Sharpness_bilinear_dll.h>
+
 
 #ifdef  PYTHON_DLL
 #include <Python.h>
@@ -33,6 +35,7 @@ int  bayer_pattern = 0, raw_width = 4000, raw_height = 3000;
 ofstream fout;
 unsigned int Width = 0, Height = 0;
 
+string SFR_setting = "";
 
 color_Tester::color_Tester(QWidget *parent)
 	: QWidget(parent)
@@ -449,7 +452,7 @@ void color_Tester::on_pushButton_raw2bmp_clicked() {
 	cvConvertScale(pBayerData, pRgbDataInt8, 0.25, 0);
 	temp_image = cvarrToMat(pRgbDataInt8);
 
-	cvtColor(temp_image, temp_image, CV_BayerGB2BGR);
+	cvtColor(temp_image, temp_image, CV_BayerRG2BGR);
 
 	imwrite(name+"raw2bmp.bmp", temp_image);
 	string str = " raw to BMP done\n";
@@ -1902,7 +1905,7 @@ void color_Tester::on_pushButton_open_raw_clicked() {
 
 	temp_image = cvarrToMat(pRgbDataInt8);
 	img2 = temp_image.clone();
-	gray_image = img2.clone();
+	rawImg = img2.clone();
 
 	bool map = ui.GB->isChecked();
 	if (map) {
@@ -1927,6 +1930,7 @@ void color_Tester::on_pushButton_open_raw_clicked() {
 	image = img2.clone();
 	imageCopy = img2.clone();
 	temp_image = img2.clone();
+	cvtColor(img2, gray_image, CV_BGR2GRAY);
 
 	display_Image();
 
@@ -1970,9 +1974,7 @@ void color_Tester::on_pushButton_Xiaomi_SFR_clicked() {
 	int width = ui.width->document()->toPlainText().toInt();
 	int height = ui.height->document()->toPlainText().toInt();
 
-	//vector<float> spatialFeq{ 0,0,0,0 }; //nyquist频率
-	float spatialFeq[4] = {0};
-
+	vector<float> spatialFeq{ 0,0,0,0 }; //nyquist频率
 	int frqQuantity = 4;
 	float* gridH = new float(0.0);
 	float* gridW = new float(0.0);
@@ -1980,14 +1982,14 @@ void color_Tester::on_pushButton_Xiaomi_SFR_clicked() {
 
 	TCHAR lpTexts[20];
 	GetPrivateProfileString(TEXT("XIAOMISFR"), TEXT("Incline"), TEXT("8.0"), lpTexts, 8, TEXT(".\\Setting\\SFR_NewChart.set"));
-	string SFR_setting = CT2A(lpTexts);
+	SFR_setting = CT2A(lpTexts);
 	float incline = atof(SFR_setting.c_str());
 	GetPrivateProfileString(TEXT("XIAOMISFR"), TEXT("NyquistArray"), TEXT("2,3,6,8"), lpTexts, 18, TEXT(".\\Setting\\SFR_NewChart.set"));
 	SFR_setting = CT2A(lpTexts);
 
 	int x = 0, y = 0;
 
-	while (x < SFR_setting.length() && y < 4) {
+	while (x < SFR_setting.length() && y < spatialFeq.size()) {
 
 		string tmp = "";
 		while (SFR_setting[x] != ','&&x < SFR_setting.length()) {
@@ -2000,11 +2002,15 @@ void color_Tester::on_pushButton_Xiaomi_SFR_clicked() {
 	unsigned char* bmpdata = new unsigned char[width * height * 3];
 	float* fFovValue = new float(0.0);
 	float* fEFL = new float(0.0);
+	float* fBV = new float(0.0);
 
-	float iObjectdis = 120; //模拟的chart距离
-	float Gridsize = 10.0; //棋盘格边长
-	float fMagnif = 1.0; //增距镜放大倍数（实距离/模拟距离），没有增距镜则 1
-	float fpixelsize = 0.0064; //单位 pixel size（注意binning）
+
+	//float iObjectdis = 150.0f; //模拟的chart距离
+	//float Gridsize = 10.56;// 21.46; //棋盘格边长
+	//float fMagnif = 1.0;// (216.85f + 54.9 + 21.0) / 10000.0; //增距镜放大倍数（实距离/模拟距离），没有增距镜则 1
+	//float fpixelsize = 0.0032; //单位 pixel size（注意binning）
+	INPUTEVIR_INFO inEnvironmentInfo;
+	vector<SFR_RESULT_LIST> sfr_result;
 
 	int ret = 0;
 	int iMode = GetPrivateProfileInt(_T("XIAOMISFR"), TEXT("SFR_Demo"), 1, TEXT(".\\Setting\\SFR_NewChart.set"));
@@ -2018,50 +2024,52 @@ void color_Tester::on_pushButton_Xiaomi_SFR_clicked() {
 	tmp = CT2A(lpTexts);
 	*gridW = atof(tmp.c_str());
 
-	int nyquist = GetPrivateProfileInt(_T("XIAOMISFR"), TEXT("Nyquist"), 0, TEXT(".\\Setting\\SFR_NewChart.set"));
+	GetPrivateProfileString(TEXT("XIAOMISFR"), TEXT("DISTANCE"), TEXT("0.0"), lpTexts, 8, TEXT(".\\Setting\\SFR_NewChart.set"));
+	tmp = CT2A(lpTexts);
+	inEnvironmentInfo.iObjectdis = atof(tmp.c_str());
 
-	vector<SFR_RESULT_LIST> sfr_result;
+	GetPrivateProfileString(TEXT("XIAOMISFR"), TEXT("GRID_SIZE"), TEXT("0.0"), lpTexts, 8, TEXT(".\\Setting\\SFR_NewChart.set"));
+	tmp = CT2A(lpTexts);
+	inEnvironmentInfo.Gridsize = atof(tmp.c_str());
+
+	GetPrivateProfileString(TEXT("XIAOMISFR"), TEXT("MAGNIFICATION"), TEXT("0.0"), lpTexts, 8, TEXT(".\\Setting\\SFR_NewChart.set"));
+	tmp = CT2A(lpTexts);
+	inEnvironmentInfo.fMagnif = atof(tmp.c_str());
+
+	GetPrivateProfileString(TEXT("XIAOMISFR"), TEXT("PIXEL_SIZE"), TEXT("0.0"), lpTexts, 8, TEXT(".\\Setting\\SFR_NewChart.set"));
+	tmp = CT2A(lpTexts);
+	inEnvironmentInfo.fpixelsize = atof(tmp.c_str());
+
+	GetPrivateProfileString(TEXT("XIAOMISFR"), TEXT("SFR_LIMIT"), TEXT("0.1"), lpTexts, 8, TEXT(".\\Setting\\SFR_NewChart.set"));
+	tmp = CT2A(lpTexts);
+	double sfr_limit = atof(tmp.c_str());
+
+	int nyquist = GetPrivateProfileInt(_T("XIAOMISFR"), TEXT("Nyquist"), 1, TEXT(".\\Setting\\SFR_NewChart.set"));
 
 	INPUTIMG_INFO input_image;
-	input_image.bmpData = bmpdata;
+	input_image.rgbData = image.data;
 	input_image.pattern = pattern;
 	input_image.width = width;
 	input_image.height = height;
+	input_image.imgType = XIAOMISFR_raw;
+	input_image.logSave = 1;
 
-	//FILE *fp = NULL;
-	//if (NULL == (fp = fopen("raw8.raw", "rb")))
-	//{
-	//	QMessageBox msgBox;
-	//	msgBox.setText(tr("Fail to read"));
-	//	msgBox.exec();
-	//	return;
-	//}
-
-	//	input_image.rawDate = new unsigned char[input_image.width * input_image.height];
-	//	ret = fread(input_image.rawDate, sizeof(unsigned char)*input_image.width*input_image.height, 1, fp);
-
-	//for (int i = 0; i < gray_image.rows; i++) {
-	//	uchar* inData = gray_image.ptr<uchar>(i);
-	//	for (int j = 0; j < gray_image.cols; j++) {
-	//		if (i<gray_image.rows/3&&j<gray_image.cols/3) {
-	//			inData[j] = 0;
-	//		}
-	//	}
-	//}
-
-	input_image.rawDate = gray_image.data;
+	input_image.rawData = rawImg.data;
 	string tag = "Mode" + to_string(iMode);
+	vector<FREQ_LIMIT_RESULT> freq_limit_result;
 
-	typedef int(*pfnSFRDemoFunc_mode3)(int iMode, std::vector<SFR_RESULT_LIST> &SFRTestResult,
-		INPUTIMG_INFO inImageInfo, float* spatialFeq, int frqQuantity,
-		float* gridH, float* gridW, int gridLen,
-		char* output, char* tag, float incline);
+	//typedef int(*pfnSFRDemoFunc_mode3)(int iMode, std::vector<SFR_RESULT_LIST> &SFRTestResult,
+	//	INPUTIMG_INFO inImageInfo, float* spatialFeq, int frqQuantity,
+	//	float* gridH, float* gridW, int gridLen,
+	//	char* output, char* tag, float incline);
 
-	HINSTANCE m_hDll = LoadLibrary(_T("Sharpness_bilinear_dll.dll"));
+	//HINSTANCE m_hDll = LoadLibrary(_T("Sharpness_bilinear_dll.dll"));
 
-	pfnSFRDemoFunc_mode3 SFRDemoFunc_mode3 = (pfnSFRDemoFunc_mode3)GetProcAddress(m_hDll, "?SFRDemoFunc_mode3@@YAHHAEAV?$vector@USFR_RESULT_LIST@@V?$allocator@USFR_RESULT_LIST@@@std@@@std@@UINPUTIMG_INFO@@PEAMH22HPEAD3M@Z");
-	ret = SFRDemoFunc_mode3(iMode, sfr_result,input_image, spatialFeq, frqQuantity, gridH, gridW, gridLen, NULL, NULL, incline);
-
+	//pfnSFRDemoFunc_mode3 SFRDemoFunc_mode3 = (pfnSFRDemoFunc_mode3)GetProcAddress(m_hDll, "?SFRDemoFunc_mode3@@YAHHAEAV?$vector@USFR_RESULT_LIST@@V?$allocator@USFR_RESULT_LIST@@@std@@@std@@UINPUTIMG_INFO@@PEAMH22HPEAD3M@Z");
+	ret = SFRDemoFunc_mode3(iMode, sfr_result, inEnvironmentInfo, sfr_limit, freq_limit_result, input_image, spatialFeq,
+		fFovValue, fEFL, fBV, gridH, gridW, gridLen, NULL, (char*)tag.c_str(), incline);
+	
+	
 	delete[] bmpdata;
 	bmpdata = NULL;
 
@@ -2158,7 +2166,7 @@ void color_Tester::on_pushButton_Xiaomi_SFR_clicked() {
 	string outContent = outStr.str();
 	ui.log->insertPlainText(outContent.c_str());
 
-	string result_img = tag + "Result.bmp";
+	string result_img = tag + "_result.bmp";
 	image = imread(result_img);
 	display_Image();
 
@@ -2500,4 +2508,53 @@ void color_Tester:: on_pushButton_DFT_clicked() {
 
 	namedWindow(imgName, flag);
 	imshow(imgName, dst);
+}
+
+void color_Tester::on_pushButton_Remove_OB_clicked()
+{
+	if (imageCopy.data != NULL) {
+
+		cvtColor(imageCopy, gray_image, CV_BGR2GRAY);
+		imwrite("GrayImg.bmp", gray_image);
+
+		FILE *fp;
+		int size = gray_image.rows*gray_image.cols;
+		// Save as file
+		if (fopen_s(&fp, "GrayImg.raw", "wb"))
+			return;
+		if (fwrite(gray_image.data, sizeof(BYTE), size, fp) != size)
+			return;
+		if (fclose(fp))
+			return;
+
+		for (int i = 0; i < gray_image.rows; i++) {
+			uchar* inData = gray_image.ptr<uchar>(i);
+			for (int j = 0; j < gray_image.cols; j++) {
+				//if (inData[j] > 15)inData[j] -= 16;
+				//else {
+				//	inData[j] = 0;
+				//}
+				if (inData[j] / 16)
+					inData[j] -= 16;
+				else
+					inData[j] = 0;
+			}
+		}
+		// Save as file
+		if (fopen_s(&fp, "GrayImg_16.raw", "wb"))
+			return;
+		if (fwrite(gray_image.data, sizeof(BYTE), size, fp) != size)
+			return;
+		if (fclose(fp))
+			return;
+
+		try {
+			imwrite("GrayImg_16.bmp", gray_image);
+		}
+		catch (runtime_error& ex) {
+			QMessageBox msgBox;
+			msgBox.setText(tr("Save Image Error"));
+			msgBox.exec();
+		}
+	}
 }

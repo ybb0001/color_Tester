@@ -45,7 +45,8 @@ public slots:
 	void on_pushButton_PIMA_2_clicked();
 	void on_pushButton_open_raw_clicked();
 	void on_pushButton_open_bmp_clicked();
-	
+	void on_pushButton_Remove_OB_clicked();
+
 	void on_pushButton_DFT_clicked();
 
 	void on_pushButton_Xiaomi_SFR_clicked();
@@ -58,40 +59,10 @@ private:
 	QImage img;
 	QImage imgScaled;
 
-	Mat image, img2, img3, dst, bin;
+	Mat image, img2, img3, dst, bin, rawImg;
 	Mat imageCopy, normImage, g_srcImage1;
 	Mat temp_image;
 	Mat gray_image;
 
 	string name, sub_name;
 };
-
-
-struct POLAR_COORDINATE {
-	double field;
-	double angle;
-};
-
-struct SFRVALUE {
-	double freqDivide;
-	double HValue;
-	double VValue;
-};
-
-struct SFR_RESULT_LIST {
-	int errH;
-	int errV;
-	POLAR_COORDINATE spot_Polar;
-	std::vector<SFRVALUE> SFRValue;
-	CvPoint spot_Rect;
-	std::vector<CvRect> ROIs;
-};
-
-struct INPUTIMG_INFO {
-	unsigned char* bmpData;
-	unsigned char* rawDate;
-	char* pattern;
-	int width;
-	int height;
-};
-

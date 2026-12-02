@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>QT 64bit Tool 250125 by songye.guo</string>
+   <string>QT 64bit Tool 260919 by songye.guo</string>
   </property>
   <widget class="QLabel" name="label_show_image">
    <property name="geometry">
@@ -39,7 +39,7 @@
     </rect>
    </property>
    <property name="currentIndex">
-    <number>3</number>
+    <number>2</number>
    </property>
    <widget class="QWidget" name="tab">
     <attribute name="title">
@@ -332,6 +332,19 @@ p, li { white-space: pre-wrap; }
      </property>
      <property name="text">
       <string>Open Image</string>
+     </property>
+    </widget>
+    <widget class="QPushButton" name="pushButton_Remove_OB">
+     <property name="geometry">
+      <rect>
+       <x>360</x>
+       <y>50</y>
+       <width>75</width>
+       <height>25</height>
+      </rect>
+     </property>
+     <property name="text">
+      <string>RemoveOB</string>
      </property>
     </widget>
    </widget>
